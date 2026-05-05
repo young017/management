@@ -13,6 +13,7 @@ export default function OnboardingPage() {
   const [nickname, setNickname] = useState('')
   const [habitName, setHabitName] = useState('')
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
 
   async function handleNicknameSubmit() {
     if (!nickname.trim()) return
@@ -23,8 +24,7 @@ export default function OnboardingPage() {
 
     await supabase
       .from('profiles')
-      .update({ nickname: nickname.trim() })
-      .eq('user_id', user.id)
+      .upsert({ user_id: user.id, nickname: nickname.trim() })
 
     setLoading(false)
     setStep('first-habit')
@@ -37,14 +37,18 @@ export default function OnboardingPage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
 
-    await supabase.from('habits').insert({
+    const { error: insertError } = await supabase.from('habits').insert({
       user_id: user.id,
       name: habitName.trim(),
       order_index: 0,
     })
 
     setLoading(false)
-    router.replace('/')
+    if (insertError) {
+      setError(`저장 실패: ${insertError.message}`)
+    } else {
+      router.replace('/')
+    }
   }
 
   return (
@@ -99,6 +103,9 @@ export default function OnboardingPage() {
             >
               시작하기
             </Button>
+            {error && (
+              <p className="text-sm text-red-500 text-center">{error}</p>
+            )}
           </div>
         )}
       </div>
